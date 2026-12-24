@@ -1,8 +1,8 @@
 class Title < Formula
-  desc "title.cpp — Pass through command output in real time while updating the terminal title bar"
+  desc "Update the terminal title bar with the output of real-time commands"
   homepage "https://github.com/Qpromax/title"
-  head "https://github.com/Qpromax/title.git", branch: "main"
   license "MIT"
+  head "https://github.com/Qpromax/title.git", branch: "main"
 
   def install
     system ENV.cxx, "-std=c++17", "-O2", "-Wall", "-Wextra", "-o", "title", "main.cpp"

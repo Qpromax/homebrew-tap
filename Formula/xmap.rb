@@ -1,8 +1,8 @@
 class Xmap < Formula
-  desc "xmap, a fast port scanner"
+  desc "Fast port scanner"
   homepage "https://github.com/Qpromax/xmap"
-  head "https://github.com/Qpromax/xmap.git", branch: "main"
   license "MIT"
+  head "https://github.com/Qpromax/xmap.git", branch: "main"
 
   depends_on "rust" => :build
 
