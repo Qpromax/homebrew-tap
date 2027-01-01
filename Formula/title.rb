@@ -1,7 +1,6 @@
 class Title < Formula
   desc "Update the terminal title bar with the output of real-time commands"
   homepage "https://github.com/Qpromax/title"
-  version "0.1.5"
   license "MIT"
   head "https://github.com/Qpromax/title.git", branch: "main"
 
