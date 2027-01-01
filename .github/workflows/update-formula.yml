@@ -1,13 +1,34 @@
-name: Update Formula
+name: Update Formulas
 
 on:
+  push:
+    branches:
+      - main
+    paths:
+      - "Formula/*.rb"
+      - ".github/versions/*"
+      - ".github/scripts/*"
+      - ".github/workflows/update-formula.yml"
   schedule:
     - cron: '0 0 * * *'    # 每天 UTC 0 点检查一次
-  workflow_dispatch:        # 支持手动触发
+  workflow_dispatch:
+    inputs:
+      formula:
+        description: "Formula name (e.g. title), empty = all"
+        required: false
+        type: string
+      version:
+        description: "Version to sync (e.g. 0.1.6), empty = latest"
+        required: false
+        type: string
 
 permissions:
   contents: write
   pull-requests: write
+
+concurrency:
+  group: update-formulas-${{ github.ref }}
+  cancel-in-progress: false
 
 jobs:
   update:
@@ -15,25 +36,106 @@ jobs:
     steps:
       - name: Checkout tap repo
         uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
 
-      - name: Set up Homebrew
-        uses: Homebrew/actions/setup-homebrew@main
-
-      - name: Install maltmill
-        run: brew install Songmu/tap/maltmill
-
-      - name: Update formula
+      - name: Update formulas
+        id: update
         env:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
-        run: maltmill -w Formula/title.rb
+          EVENT_NAME: ${{ github.event_name }}
+          BEFORE_SHA: ${{ github.event.before }}
+          AFTER_SHA: ${{ github.sha }}
+          DISPATCH_FORMULA: ${{ github.event.inputs.formula }}
+          DISPATCH_VERSION: ${{ github.event.inputs.version }}
+        run: |
+          set -euo pipefail
+
+          args=()
+          if [ "$EVENT_NAME" = "schedule" ]; then
+            args+=(--latest)
+          elif [ "$EVENT_NAME" = "workflow_dispatch" ]; then
+            if [ -n "${DISPATCH_FORMULA:-}" ]; then
+              if [[ ! "$DISPATCH_FORMULA" =~ ^[a-z0-9][a-z0-9+_.-]*$ ]]; then
+                echo "::error::Invalid formula name: $DISPATCH_FORMULA"
+                exit 1
+              fi
+              if [ ! -f "Formula/${DISPATCH_FORMULA}.rb" ]; then
+                echo "::error::Formula not found: Formula/${DISPATCH_FORMULA}.rb"
+                exit 1
+              fi
+              args+=(--formula "Formula/${DISPATCH_FORMULA}.rb")
+            fi
+            if [ -n "${DISPATCH_VERSION:-}" ]; then
+              if [ -z "${DISPATCH_FORMULA:-}" ]; then
+                echo "::error::Please specify a formula when using the version input."
+                exit 1
+              fi
+              args+=(--version "$DISPATCH_VERSION")
+            else
+              args+=(--latest)
+            fi
+          else
+            # Push to main: only sync formulas whose formula/version file changed.
+            # If the script or workflow changed, sync every formula.
+            update_all=false
+            declare -A seen=()
+            if [ -n "${BEFORE_SHA:-}" ] && [ "$BEFORE_SHA" != "0000000000000000000000000000000000000000" ]; then
+              mapfile -t changed_files < <(git diff --name-only "$BEFORE_SHA" "$AFTER_SHA")
+            else
+              mapfile -t changed_files < <(git ls-files 'Formula/*.rb' '.github/versions/*')
+            fi
+            for file in "${changed_files[@]}"; do
+              case "$file" in
+                Formula/*.rb)
+                  name="${file#Formula/}"
+                  name="${name%.rb}"
+                  if [ -z "${seen[$name]:-}" ]; then
+                    seen[$name]=1
+                    args+=(--formula "$file")
+                  fi
+                  ;;
+                .github/versions/*)
+                  name="${file#.github/versions/}"
+                  if [ -f "Formula/${name}.rb" ] && [ -z "${seen[$name]:-}" ]; then
+                    seen[$name]=1
+                    args+=(--formula "Formula/${name}.rb")
+                  fi
+                  ;;
+                .github/scripts/*|.github/workflows/update-formula.yml)
+                  update_all=true
+                  ;;
+              esac
+            done
+            if [ "$update_all" = true ]; then
+              args=()
+            fi
+          fi
+
+          ruby .github/scripts/update-formulas.rb \
+            --formula-dir Formula \
+            --versions-dir .github/versions \
+            "${args[@]}"
 
       - name: Create Pull Request
+        if: steps.update.outputs.changed == 'true'
         uses: peter-evans/create-pull-request@v6
         with:
-          commit-message: "title: update to latest release"
-          branch: update-title-formula
-          title: "Update title formula"
+          commit-message: "chore: update formula ${{ steps.update.outputs.formulas }}"
+          branch: update-formulas
+          title: "chore: update formula ${{ steps.update.outputs.formulas }}"
           body: |
-            自动同步 `Qpromax/title` 的最新 Release 到 Formula。
+            自动同步以下公式的下载 URL 和 SHA-256：
+
+            `${{ steps.update.outputs.formulas }}`
+
+            版本来源：
+            - `.github/versions/<formula>` 或公式中的显式 `version`
+            - `workflow_dispatch` 输入的版本
+            - 定时任务使用 GitHub 最新 Release
+
             由 `update-formula` workflow 生成。
+          add-paths: |
+            Formula/*.rb
+            .github/versions/*
           delete-branch: true
