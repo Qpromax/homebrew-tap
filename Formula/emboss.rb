@@ -1,6 +1,7 @@
 class Emboss < Formula
   desc "Run native apps inside kitty-protocol terminal panes"
   homepage "https://github.com/Qpromax/emboss"
+  version "0.1.5"
   license "MIT"
   head "https://github.com/Qpromax/emboss.git", branch: "main"
 
