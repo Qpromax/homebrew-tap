@@ -6,29 +6,30 @@ class Title < Formula
 
   on_macos do
     on_arm do
-      url "https://github.com/Qpromax/emboss/releases/download/v0.1.3/emboss-v0.1.3-macos-arm64.tar.gz"
-      sha256 "16a25ecddea753b04f39eb901208295fb4e2995059b96a2621ce9c94980f6bdc"
+      url "https://github.com/Qpromax/title/releases/download/v0.1.5/title-v0.1.5-darwin-arm64.tar.gz"
+      sha256 "11f9656b1d3990dac57ba7376947229d7d03096f36c8efbd6c6fe8d142d69ad7"
     end
 
     on_intel do
-      url "https://github.com/Qpromax/emboss/releases/download/v0.1.3/emboss-v0.1.3-macos-arm64.tar.gz"
-      sha256 "16a25ecddea753b04f39eb901208295fb4e2995059b96a2621ce9c94980f6bdc"
+      url "https://github.com/Qpromax/title/releases/download/v0.1.5/title-v0.1.5-darwin-arm64.tar.gz"
+      sha256 "11f9656b1d3990dac57ba7376947229d7d03096f36c8efbd6c6fe8d142d69ad7"
       depends_on arch: :arm64
     end
   end
 
   on_linux do
     on_intel do
-      url "https://github.com/Qpromax/emboss/releases/download/v0.1.3/emboss-v0.1.3-linux-x86_64.tar.gz"
-      sha256 "0ce80577b9a64b9a7e38474072ab321e026baa6290f5df7d4e302a92663e0cf9"
+      url "https://github.com/Qpromax/title/releases/download/v0.1.5/title-v0.1.5-linux-amd64.tar.gz"
+      sha256 "bdc0c9312b743871db7ba93321831d0a0ed535f421b1f3da48757cd684be5b23"
     end
 
     on_arm do
-      url "https://github.com/Qpromax/emboss/releases/download/v0.1.3/emboss-v0.1.3-linux-x86_64.tar.gz"
-      sha256 "0ce80577b9a64b9a7e38474072ab321e026baa6290f5df7d4e302a92663e0cf9"
+      url "https://github.com/Qpromax/title/releases/download/v0.1.5/title-v0.1.5-linux-amd64.tar.gz"
+      sha256 "bdc0c9312b743871db7ba93321831d0a0ed535f421b1f3da48757cd684be5b23"
       depends_on arch: :x86_64
     end
   end
+
   def install
     bin.install "title"
   end
