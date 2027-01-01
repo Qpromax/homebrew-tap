@@ -1,22 +1,39 @@
 name: Update Formula
+
 on:
   schedule:
-    - cron: '0 0 * * *'    # 每天检查一次
-  workflow_dispatch:        # 也支持手动触发
+    - cron: '0 0 * * *'    # 每天 UTC 0 点检查一次
+  workflow_dispatch:        # 支持手动触发
+
+permissions:
+  contents: write
+  pull-requests: write
 
 jobs:
   update:
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v4
+      - name: Checkout tap repo
+        uses: actions/checkout@v4
+
+      - name: Set up Homebrew
+        uses: Homebrew/actions/setup-homebrew@main
+
       - name: Install maltmill
         run: brew install Songmu/tap/maltmill
+
       - name: Update formula
         env:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
-        run: maltmill -w Formula/emboss.rb
+        run: maltmill -w Formula/title.rb
+
       - name: Create Pull Request
         uses: peter-evans/create-pull-request@v6
         with:
-          commit-message: "emboss: update to latest release"
-          title: "Update emboss formula"
+          commit-message: "title: update to latest release"
+          branch: update-title-formula
+          title: "Update title formula"
+          body: |
+            自动同步 `Qpromax/title` 的最新 Release 到 Formula。
+            由 `update-formula` workflow 生成。
+          delete-branch: true
