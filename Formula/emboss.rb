@@ -11,7 +11,9 @@ class Emboss < Formula
     end
 
     on_intel do
-      odie "Please build from source"
+      url "https://github.com/Qpromax/emboss/releases/download/v0.1.6/emboss-v0.1.6-macos-arm64.tar.gz"
+      sha256 "5576db9a9dc51a73d1eca2fffedad349d2263db5b9b645543b8f6e6ee7ee748c"
+      depends_on arch: :arm64
     end
   end
 
