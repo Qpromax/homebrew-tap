@@ -24,7 +24,6 @@ on:
 
 permissions:
   contents: write
-  pull-requests: write
 
 concurrency:
   group: update-formulas-${{ github.ref }}
@@ -117,25 +116,14 @@ jobs:
             --versions-dir .github/versions \
             "${args[@]}"
 
-      - name: Create Pull Request
+      - name: Commit and push changes
         if: steps.update.outputs.changed == 'true'
-        uses: peter-evans/create-pull-request@v6
-        with:
-          commit-message: "chore: update formula ${{ steps.update.outputs.formulas }}"
-          branch: update-formulas
-          title: "chore: update formula ${{ steps.update.outputs.formulas }}"
-          body: |
-            自动同步以下公式的下载 URL 和 SHA-256：
-
-            `${{ steps.update.outputs.formulas }}`
-
-            版本来源：
-            - `.github/versions/<formula>` 或公式中的显式 `version`
-            - `workflow_dispatch` 输入的版本
-            - 定时任务使用 GitHub 最新 Release
-
-            由 `update-formula` workflow 生成。
-          add-paths: |
-            Formula/*.rb
-            .github/versions/*
-          delete-branch: true
+        env:
+          TARGET_BRANCH: ${{ github.ref_name }}
+          UPDATED_FORMULAS: ${{ steps.update.outputs.formulas }}
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add -A -- Formula .github/versions
+          git commit -m "chore: update formula ${UPDATED_FORMULAS}"
+          git push origin "HEAD:${TARGET_BRANCH}"

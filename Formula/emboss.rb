@@ -6,27 +6,24 @@ class Emboss < Formula
 
   on_macos do
     on_arm do
-      url "https://github.com/Qpromax/emboss/releases/download/v0.1.5/emboss-v0.1.5-macos-arm64.tar.gz"
-      sha256 "563f41321490bdae9c29c73d0ba6f4aa6357c2420d9a5fa2290053f14758c679"
+      url "https://github.com/Qpromax/emboss/releases/download/v0.1.6/emboss-v0.1.6-macos-arm64.tar.gz"
+      sha256 "5576db9a9dc51a73d1eca2fffedad349d2263db5b9b645543b8f6e6ee7ee748c"
     end
 
     on_intel do
-      url "https://github.com/Qpromax/emboss/releases/download/v0.1.5/emboss-v0.1.5-macos-arm64.tar.gz"
-      sha256 "563f41321490bdae9c29c73d0ba6f4aa6357c2420d9a5fa2290053f14758c679"
-      depends_on arch: :arm64
+      odie "Please build from source"
     end
   end
 
   on_linux do
     on_intel do
-      url "https://github.com/Qpromax/emboss/releases/download/v0.1.5/emboss-v0.1.5-linux-x86_64.tar.gz"
-      sha256 "7d46b5eafe540f45a231792e81f51f6c451a8b2e528907361568c059d56f9bd0"
+      url "https://github.com/Qpromax/emboss/releases/download/v0.1.6/emboss-v0.1.6-linux-x86_64.tar.gz"
+      sha256 "aef95131c2776d832b9cf2b99380bfe7e97725f0e8bae491b0ef64ac591df126"
     end
 
     on_arm do
-      url "https://github.com/Qpromax/emboss/releases/download/v0.1.5/emboss-v0.1.5-linux-x86_64.tar.gz"
-      sha256 "7d46b5eafe540f45a231792e81f51f6c451a8b2e528907361568c059d56f9bd0"
-      depends_on arch: :x86_64
+      url "https://github.com/Qpromax/emboss/releases/download/v0.1.6/emboss-v0.1.6-linux-arm64.tar.gz"
+      sha256 "fcda9554a839c1424c263d30c3c506cbe28810022a99bf6243b5df5d7e5e7f20"
     end
   end
 

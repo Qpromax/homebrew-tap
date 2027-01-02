@@ -27,7 +27,7 @@ For formulae that download GitHub Release assets, the version to sync is stored 
 
 Change the version in that file and push to `main`. The `Update Formulas` workflow
 fetches the matching GitHub Release, updates every platform URL and `sha256` in
-`Formula/<formula>.rb`, and opens a pull request.
+`Formula/<formula>.rb`, then commits and pushes the changes to the current branch.
 
 You can also run the `Update Formulas` workflow manually and provide a `formula`
 name and an optional `version`. If a formula has an explicit `version "..."` stanza,

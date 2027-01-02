@@ -20,6 +20,9 @@ ARCH_PATTERNS = {
   "amd64" => /(?:amd64|x86_64|x64|x86-64)/i,
 }.freeze
 
+OS_SCOPE_NAMES = %w[darwin linux].freeze
+ARCH_SCOPE_NAMES = %w[arm64 amd64].freeze
+
 IGNORED_ASSET_EXTENSIONS = /\.(?:sig|asc|sha256|sha512|txt|json)\z/i
 
 class UpdateError < StandardError; end
@@ -224,23 +227,24 @@ class FormulaUpdater
     assets
   end
 
-  def asset_for_url(assets, old_url, target_version)
+  def choose_asset(matches, key)
+    return matches.first if matches.length == 1
+
+    tar_gz_matches = matches.select { |asset| asset["name"].to_s.match?(/\.tar\.gz\z/i) }
+    return tar_gz_matches.first if tar_gz_matches.length == 1
+
+    names = matches.map { |asset| asset["name"] }.join(", ")
+    raise UpdateError, "Release has multiple assets for #{key.join('/')}: #{names}"
+  end
+
+  def asset_for_url(assets, old_url, target_version, context_key)
     filename = File.basename(URI.parse(old_url).path.to_s)
-    key = platform_key(filename)
+    old_filename_key = platform_key(filename)
+    candidate_keys = [context_key, old_filename_key].compact.uniq
 
-    if key
+    candidate_keys.each do |key|
       matches = assets.select { |asset| platform_key(asset["name"].to_s) == key }
-      if matches.empty?
-        raise UpdateError, "Release has no asset for #{key.join('/')} (referenced by #{filename})"
-      end
-      if matches.length > 1
-        tar_gz_matches = matches.select { |asset| asset["name"].to_s.match?(/\.tar\.gz\z/i) }
-        return tar_gz_matches.first if tar_gz_matches.length == 1
-
-        names = matches.map { |asset| asset["name"] }.join(", ")
-        raise UpdateError, "Release has multiple assets for #{key.join('/')}: #{names}"
-      end
-      return matches.first
+      return choose_asset(matches, key) unless matches.empty?
     end
 
     return assets.first if assets.length == 1
@@ -252,7 +256,49 @@ class FormulaUpdater
       return asset if asset
     end
 
+    if candidate_keys.any?
+      names = candidate_keys.map { |key| key.join("/") }.join(" or ")
+      raise UpdateError, "Release has no asset for #{names} (referenced by #{filename})"
+    end
+
     raise UpdateError, "Cannot determine which release asset corresponds to #{old_url}"
+  end
+
+  def block_scope_name(line)
+    case line
+    when /^\s*on_macos\s+do\b/ then "darwin"
+    when /^\s*on_linux\s+do\b/ then "linux"
+    when /^\s*on_arm\s+do\b/ then "arm64"
+    when /^\s*on_intel\s+do\b/ then "amd64"
+    when /^\s*if\s+OS\.mac\?/ then "darwin"
+    when /^\s*if\s+OS\.linux\?/ then "linux"
+    when /^\s*if\s+Hardware::CPU\.arm\?/ then "arm64"
+    when /^\s*if\s+Hardware::CPU\.intel\?/ then "amd64"
+    end
+  end
+
+  def platform_context(scopes)
+    os_scope = scopes.reverse.find { |scope| OS_SCOPE_NAMES.include?(scope[:name]) }
+    arch_scope = scopes.reverse.find { |scope| ARCH_SCOPE_NAMES.include?(scope[:name]) }
+    return nil unless os_scope && arch_scope
+
+    [os_scope[:name], arch_scope[:name]]
+  end
+
+  def conflicting_arch_dependency?(lines, arch_scope, context_arch)
+    index = arch_scope[:start] + 1
+    while index < lines.length
+      line = lines[index]
+      break if !line.strip.empty? && line[/\A */].length <= arch_scope[:indent]
+
+      match = line.match(/^\s*depends_on\s+arch:\s*:(arm64|x86_64)\b/)
+      if match
+        required_arch = match[1] == "x86_64" ? "amd64" : "arm64"
+        return true if required_arch != context_arch
+      end
+      index += 1
+    end
+    false
   end
 
   def update_downloads(content, release, target_version)
@@ -261,13 +307,28 @@ class FormulaUpdater
     url_count = 0
     sha_count = 0
     index = 0
+    scopes = []
 
     while index < lines.length
       line = lines[index]
+
+      if line.strip.empty? || line.strip.start_with?("#")
+        index += 1
+        next
+      end
+
+      indent = line[/\A */].length
+      scopes.pop while scopes.any? && scopes.last[:indent] >= indent
+
       url_match = line.match(/\A(\s*url\s+)(["'])([^"']+)\2/)
       if url_match && url_match[3].start_with?(release_url_prefix)
         old_url = url_match[3]
-        asset = asset_for_url(assets, old_url, target_version)
+        context = platform_context(scopes)
+        arch_scope = scopes.reverse.find { |scope| ARCH_SCOPE_NAMES.include?(scope[:name]) }
+        if context && arch_scope && conflicting_arch_dependency?(lines, arch_scope, context[1])
+          context = nil
+        end
+        asset = asset_for_url(assets, old_url, target_version, context)
 
         lines[index] = replace_url_line(line, asset.fetch("browser_download_url"))
         url_count += 1
@@ -286,6 +347,11 @@ class FormulaUpdater
         lines[next_index] = replace_sha_line(sha_line, sha256_for(asset))
         sha_count += 1
         index = next_index
+      end
+
+      scope_name = block_scope_name(line)
+      if scope_name
+        scopes << { indent: indent, name: scope_name, start: index }
       end
 
       index += 1
